@@ -26,7 +26,7 @@ public class Card {
         return soldPrice;
     }
 
-    private static ArrayList<Card> removeOutliers(ArrayList<Card> cards)
+    public static ArrayList<Card> removeOutliers(ArrayList<Card> cards)
     {
         if (cards == null || cards.size() < 4) {
             return cards;
