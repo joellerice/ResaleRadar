@@ -1,6 +1,6 @@
 # Resale Radar
 
-We built Resale Radar at a University of Maryland hackathon in 2025, where it won **Best Financial Hack**.
+Joelle Rice and Zexuan Gao built Resale Radar at a University of Maryland hackathon in 2025, where it won **Best Financial Hack**.
 
 ## Overview
 
