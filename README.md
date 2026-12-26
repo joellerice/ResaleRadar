@@ -80,5 +80,6 @@ Internet access and Playwright Chromium are required. Maven dependencies and bro
 
 ## Development
 
-- Joelle used ChatGPT to identify and resolve issues caused by Poshmark's website update, particularly with scraper navigation, condition filters, and adapting the pricing algorithm because original listing prices were no longer reliably accessible.
+- During the hackathon, we used ChatGPT to troubleshoot errors and learn unfamiliar JavaFX and Playwright concepts.
+- During the December 2026 update, Joelle used ChatGPT to identify and resolve issues caused by Poshmark's website update, particularly with scraper navigation, condition filters, and adapting the pricing algorithm because original listing prices were no longer reliably accessible.
 - Codex assisted with code cleanup and verifying that the application builds and launches.
