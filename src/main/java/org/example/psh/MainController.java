@@ -7,7 +7,6 @@ import javafx.scene.chart.ScatterChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.image.ImageView;
-import javafx.scene.shape.Rectangle;
 
 public class MainController {
 
@@ -30,12 +29,23 @@ public class MainController {
     private CheckBox toggleGraph;
 
     @FXML
+    private CheckBox watchScraping;
+
+    @FXML
     private ComboBox<String> conditionBox;
 
     @FXML
     private void initialize() {
+        graph.getXAxis().setLabel("Selling Price ($)");
+        graph.getYAxis().setLabel("Price Score");
+        graph.setTitle("Higher Score = Better Recommended Price");
+        toggleGraph.setDisable(true);
+
         logo.setVisible(true);
         warning.setVisible(false);
+        loading.setVisible(false);
+        progress.setVisible(false);
+
         runButton.setStyle("-fx-background-color: #f5baba");
         graph.setVisible(false);
         conditionBox.getItems().addAll("New", "Used");
@@ -47,9 +57,9 @@ public class MainController {
         start.setVisible(false);
         question.setVisible(false);
 
-
         enterText.setVisible(true);
         toggleGraph.setVisible(true);
+        watchScraping.setVisible(true);
         sellPrompt.setVisible(true);
         runButton.setVisible(true);
         conditionBox.setVisible(true);
@@ -57,37 +67,29 @@ public class MainController {
         dynamicLabel.setVisible(true);
     }
 
-
     @FXML
     private ProgressIndicator progress;
 
-
-    @FXML
-    private Rectangle boxL;
-    @FXML Rectangle boxR;
-
-
     @FXML
     private TextArea intro;
+
     @FXML
     private Label sellPrompt;
+
     @FXML
     private Button start;
+
     @FXML
     private Label loading;
+
     @FXML
     private Label recLabel;
+
     @FXML
     private Label question;
 
-
     @FXML
     private Label dynamicLabel;
-
-    public void setPrice(String p){
-        dynamicLabel.setText(p);
-    }
-
 
     @FXML
     private void onRunButtonClick(){
@@ -101,25 +103,81 @@ public class MainController {
             warning.setText("Please fill all fields");
             return;
         }
-        else{
-            loading.setVisible(true);
-        }
-        warning.setText("Loaded!");
+
+        loading.setVisible(true);
+        progress.setVisible(true);
+        runButton.setDisable(true);
+        watchScraping.setDisable(true);
+        toggleGraph.setDisable(true);
+        toggleGraph.setSelected(false);
+        graph.setVisible(false);
+        warning.setVisible(false);
+        graph.getData().clear();
+
         boolean isUsed = condition.equals("Used");
+        boolean showBrowser = watchScraping.isSelected();
 
-        // call backend scraper
-        PoshmarkScraper scraper = new PoshmarkScraper();
-        ArrayList<Card> cards = scraper.navigateToPage(itemName, isUsed);
-        int recommendedPrice = scraper.getRecommendedPrice();
-        dynamicLabel.setText("$" + recommendedPrice);
+        // scrape in the background so the interface remains responsive
+        Task<ArrayList<Card>> task = new Task<>() {
+            @Override
+            protected ArrayList<Card> call() {
+                PoshmarkScraper scraper = new PoshmarkScraper();
+                ArrayList<Card> cards = scraper.navigateToPage(itemName, isUsed, showBrowser);
+                return cards;            }
+        };
 
-        // graph points
-        for (Card c : cards) {
-            addPoint(c.getOriginalPrice(), c.getSoldPrice());
-        }
-        loading.setVisible(false);
-        warning.setVisible(true);
-        warning.setText("Done!");
+        task.setOnSucceeded(event -> {
+            ArrayList<Card> cards = task.getValue();
+            System.out.println("Listings after IQR: " + Card.removeOutliers(cards).size());
+
+            int recommendedPrice = Card.calculatePrice(cards);
+            dynamicLabel.setText(recommendedPrice > 0 ?
+                    "$" + recommendedPrice : "No results");
+            graph.getData().clear();
+
+            // remove outliers before plotting the prices
+            ArrayList<Integer> prices = new ArrayList<>();
+
+            for (Card c : Card.removeOutliers(cards)) {
+                prices.add(c.getSoldPrice());
+            }
+
+            prices = Card.mergeSort(prices);
+
+            // plot each possible price against its score
+            for(int i = 0; i < prices.size(); i++)
+            {
+                if(i > 0 && prices.get(i).equals(prices.get(i - 1)))
+                {
+                    continue;
+                }
+
+                int price = prices.get(i);
+                double score = price * ((double)(prices.size() - i) / prices.size());
+
+                addPoint(price, score);
+            }
+
+            loading.setVisible(false);
+            progress.setVisible(false);
+            runButton.setDisable(false);
+            watchScraping.setDisable(false);
+            toggleGraph.setDisable(prices.isEmpty());
+            warning.setVisible(true);
+            warning.setText("Done!");
+        });
+
+        task.setOnFailed(event -> {
+            loading.setVisible(false);
+            progress.setVisible(false);
+            runButton.setDisable(false);
+            watchScraping.setDisable(false);
+            warning.setVisible(true);
+            warning.setText("Scraping failed.");
+            task.getException().printStackTrace();
+        });
+
+        new Thread(task).start();
     }
 
     @FXML
@@ -130,7 +188,6 @@ public class MainController {
 
     @FXML
     private void changeColorHover(){
-        // color must be 6 hex digits
         runButton.setStyle("-fx-background-color: #ec1717");
     }
 
@@ -147,6 +204,7 @@ public class MainController {
         } else {
             series = graph.getData().get(0);
         }
+
         series.getData().add(new XYChart.Data<>(x, y));
     }
 

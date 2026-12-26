@@ -1,103 +1,118 @@
 package org.example.psh;
+
 import com.microsoft.playwright.*;
 import java.util.ArrayList;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 public class PoshmarkScraper
 {
-    private static Browser browser;
-    private static Page page;
-    private static ArrayList<Card> cards = new ArrayList<>();
-    private int recommendedPrice = 0;
+    private Browser browser;
+    private Page page;
+    private ArrayList<Card> cards = new ArrayList<>();
 
-    public ArrayList<Card> navigateToPage(String category, boolean isUsed) {
+    public ArrayList<Card> navigateToPage(String category, boolean isUsed, boolean showBrowser) {
+        cards.clear();
+
         try (Playwright playwright = Playwright.create()) {
-            browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(false));
+            browser = playwright.chromium().launch(
+                    new BrowserType.LaunchOptions().setHeadless(!showBrowser)
+            );
             page = browser.newPage();
 
             // goes to poshmark url of item category
-            String url = "https://poshmark.com/search?query=" + category.replace(" ", "%20");
+            String url = "https://poshmark.com/search?query=" +
+                    URLEncoder.encode(category, StandardCharsets.UTF_8)
+                            .replace("+", "%20");
 
-            page.navigate(url);
-            System.out.println("Opened: " + url);
-            System.out.println("Page title: " + page.title());
+            // select only sold listings
+            url += "&availability=sold_out";
 
-            // waits for page to load
-            page.waitForSelector("div.card");
-
-            // selects sold to give us the page with the info we actually need
-            page.locator("text=Sold Items").click();
-            page.waitForSelector("div.card");
-
-            // applies isUsed boolean
-            if (isUsed)
+            // apply the selected item condition
+            if(isUsed)
             {
-                page.locator("text=All Conditions").click();
+                url += "&condition=ug&condition=uf&condition=uln";
             }
             else
             {
-                page.locator("text=New With Tags").click();
+                url += "&condition=nwt";
             }
 
+            page.navigate(url);
+            System.out.println("Opened: " + url);
+
+            // waits for page to load
+            page.waitForTimeout(5000);
+
             scrapeCategory();
+            browser.close();
         }
+
         return cards;
     }
 
-    public int getRecommendedPrice()
+    private void scrapeCategory()
     {
-        return recommendedPrice;
-    }
-
-    public int scrapeCategory()
-    {
-        page.waitForSelector("div.card");
+        page.waitForTimeout(5000);
 
         // scroll a few times so more sold listings load
-        for (int i = 0; i < 3; i++)
+        for(int i = 0; i < 5; i++)
         {
             page.mouse().wheel(0, 4000);
             page.waitForTimeout(800);
         }
 
-        // grabs all listing links
-        Locator items = page.locator("div.card");
+        // grabs all listing cards
+        Locator items = page.locator("div.tile-grid-redesign");
+        page.waitForTimeout(7000);
 
-        //  UP TO 48 listings (1 page, #safeguard)
-        int count = Math.min(items.count(), 48);
+        // limit the number of listings examined to 80
+        int count = Math.min(items.count(), 80);
 
-        for (int i = 0; i < count; i++)
+        for(int i = 0; i < count; i++)
         {
             Locator card = items.nth(i);
+            String cardText = card.innerText();
 
-            // collects the title of 48 items
-            String title = card.locator("a.tile__covershot img").getAttribute("alt");
-
-            // to collect their og and sold price...
-            Locator prices = card.locator("text=$");
-            int priceCount = prices.count();
-
-            String originalPrice;
-            String soldPrice;
-
-            if (priceCount >= 2) // if initial vs sold are the same
-            {
-                originalPrice = prices.nth(0).innerText().replaceAll("\\D", "");
-                soldPrice    = prices.nth(1).innerText().replaceAll("\\D", "");
-            }
-            else if (priceCount == 1) // if they're different
-            {
-                // if only one price exists, use it for both
-                originalPrice = prices.nth(0).innerText().replaceAll("\\D", "");
-                soldPrice = originalPrice;
-            }
-            else // else for safeguard
+            if(cardText.isBlank())
             {
                 continue;
             }
-            cards.add(new Card(title, Integer.parseInt(originalPrice), Integer.parseInt(soldPrice)));
-            //System.out.println(title + " " + originalPrice + " " + soldPrice);
+
+            String[] lines = cardText.split("\\R");
+
+            // only collect sold listings
+            if(lines.length < 2 || !lines[0].trim().equalsIgnoreCase("SOLD"))
+            {
+                continue;
+            }
+
+            // collects the title of each item
+            String title = lines[1].trim();
+
+            // collects the displayed sold price
+            for(String line : lines)
+            {
+                line = line.trim();
+
+                if(line.matches("\\$[\\d,]+(\\.\\d{2})?"))
+                {
+                    String soldPrice = line.replace("$", "")
+                            .replace(",", "");
+
+                    int price = (int) Math.round(Double.parseDouble(soldPrice));
+
+                    if(price > 0)
+                    {
+                        cards.add(new Card(title, price));
+                        System.out.println(title + " " + price);
+                    }
+
+                    break;
+                }
+            }
         }
-        browser.close();
-        recommendedPrice = Card.calculatePrice(cards);
-        return recommendedPrice;    }
+
+        System.out.println("Sold listings collected: " + cards.size());
+    }
 }

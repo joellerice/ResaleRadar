@@ -46,6 +46,17 @@
                                         <Font name="Yuanti TC Bold" size="20.0" />
                                     </font>
                                 </CheckBox>
+                                <CheckBox fx:id="watchScraping"
+                                          layoutX="600.0"
+                                          layoutY="665.0"
+                                          mnemonicParsing="false"
+                                          text="Watch Scraping"
+                                          textFill="#f6bebe"
+                                          visible="false">
+                                    <font>
+                                        <Font name="Yuanti TC Bold" size="20.0" />
+                                    </font>
+                                </CheckBox>
                                 <Label fx:id="sellPrompt" layoutX="591.0" layoutY="379.0" prefHeight="60.0" prefWidth="219.0" text="Item to sell:" textAlignment="CENTER" textFill="#92b986" visible="false">
                                     <font>
                                         <Font name="Kaiti TC Black" size="40.0" />
@@ -67,8 +78,7 @@
                                         <Font size="22.0" />
                                     </font>
                                 </Label>
-                                <ProgressIndicator fx:id="progress" layoutX="-13.0" layoutY="918.0" prefHeight="39.0" prefWidth="37.0" progress="0.0" />
-                                <Label fx:id="recLabel" layoutX="377.0" layoutY="611.0" text="Recommended Item Price:" textFill="#92b986">
+                                <ProgressIndicator fx:id="progress" layoutX="565.0" layoutY="590.0" prefHeight="39.0" prefWidth="37.0" progress="-1.0" visible="false" />                                <Label fx:id="recLabel" layoutX="377.0" layoutY="611.0" text="Recommended Item Price:" textFill="#92b986">
                                     <font>
                                         <Font size="23.0" />
                                     </font>

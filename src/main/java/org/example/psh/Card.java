@@ -5,44 +5,31 @@ import java.util.ArrayList;
 
 public class Card {
     private String title;
-    private int originalPrice;
     private int soldPrice;
 
-    public Card(String t, int ogP, int soldP) {
+    public Card(String t, int soldP) {
         this.title = t;
-        this.originalPrice = ogP;
         this.soldPrice = soldP;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public int getOriginalPrice() {
-        return originalPrice;
     }
 
     public int getSoldPrice() {
         return soldPrice;
     }
 
-    private static ArrayList<Card> removeOutliers(ArrayList<Card> cards)
+    public static ArrayList<Card> removeOutliers(ArrayList<Card> cards)
     {
         if (cards == null || cards.size() < 4) {
             return cards;
         }
 
-        // Build lists
+        // build list of sold prices
         ArrayList<Integer> soldList = new ArrayList<>();
-        ArrayList<Integer> ogList   = new ArrayList<>();
 
         for (Card c : cards) {
             soldList.add(c.getSoldPrice());
-            ogList.add(c.getOriginalPrice());
         }
 
         Collections.sort(soldList);
-        Collections.sort(ogList);
 
         int n = cards.size();
 
@@ -50,24 +37,19 @@ public class Card {
         int soldQ1 = soldList.get(n / 4);
         int soldQ3 = soldList.get((3 * n) / 4);
         int soldIQR = soldQ3 - soldQ1;
-        int soldUpperCut = soldQ3 + (int)(1.5 * soldIQR);
+        double soldUpperCut = soldQ3 + 1.5 * soldIQR;
+        double soldLowerCut = soldQ1 - 1.5 * soldIQR;
 
-        // original price quartiles
-        int ogQ1 = ogList.get(n / 4);
-        int ogQ3 = ogList.get((3 * n) / 4);
-        int ogIQR = ogQ3 - ogQ1;
-        int ogUpperCut = ogQ3 + (int)(1.5 * ogIQR);
-
-        // filter both
+        // filter outliers
         ArrayList<Card> filtered = new ArrayList<>();
         for (Card c : cards) {
             int sold = c.getSoldPrice();
-            int og   = c.getOriginalPrice();
 
-            boolean soldOK = sold >= 0 && sold <= soldUpperCut;
-            boolean ogOK   = og >= 0 && og <= ogUpperCut;
+            boolean soldOK = sold > 0 &&
+                    sold <= soldUpperCut &&
+                    sold >= soldLowerCut;
 
-            if (soldOK && ogOK) {
+            if (soldOK) {
                 filtered.add(c);
             }
         }
@@ -92,20 +74,31 @@ public class Card {
 
         ArrayList<Integer> sortedSold = mergeSort(soldList);
         int n = sortedSold.size();
-        int startIndex = (n * 2) / 3;
-        int threshold = sortedSold.get(startIndex);
 
-        int sumOriginal = 0;
-        int count = 0;
-        for (Card x : cleaned) {
-            if (x.getSoldPrice() >= threshold && x.getSoldPrice() < 400) {
-                sumOriginal += x.getOriginalPrice();
-                count++;
+        double bestScore = -1;
+        int bestPrice = 0;
+
+        for(int i = 0; i < n; i++)
+        {
+            // skip duplicate prices
+            if(i > 0 && sortedSold.get(i).equals(sortedSold.get(i - 1)))
+            {
+                continue;
+            }
+
+            int price = sortedSold.get(i);
+
+            // balance price with the proportion of sales at or above it
+            double score = price * ((double)(n - i) / n);
+
+            if(score >= bestScore)
+            {
+                bestScore = score;
+                bestPrice = price;
             }
         }
 
-        if (count == 0) return 0;
-        return sumOriginal / count;
+        return bestPrice;
     }
 
     public static ArrayList<Integer> mergeSort(ArrayList<Integer> arr) {
@@ -142,6 +135,7 @@ public class Card {
             result.add(left.get(l));
             l++;
         }
+
         while (r < right.size()) {
             result.add(right.get(r));
             r++;
