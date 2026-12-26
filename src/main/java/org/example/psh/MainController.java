@@ -7,7 +7,6 @@ import javafx.scene.chart.ScatterChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.image.ImageView;
-import javafx.scene.shape.Rectangle;
 
 public class MainController {
 
@@ -37,6 +36,11 @@ public class MainController {
 
     @FXML
     private void initialize() {
+        graph.getXAxis().setLabel("Selling Price ($)");
+        graph.getYAxis().setLabel("Price Score");
+        graph.setTitle("Higher Score = Better Recommended Price");
+        toggleGraph.setDisable(true);
+
         logo.setVisible(true);
         warning.setVisible(false);
         loading.setVisible(false);
@@ -67,12 +71,6 @@ public class MainController {
     private ProgressIndicator progress;
 
     @FXML
-    private Rectangle boxL;
-
-    @FXML
-    private Rectangle boxR;
-
-    @FXML
     private TextArea intro;
 
     @FXML
@@ -93,10 +91,6 @@ public class MainController {
     @FXML
     private Label dynamicLabel;
 
-    public void setPrice(String p){
-        dynamicLabel.setText(p);
-    }
-
     @FXML
     private void onRunButtonClick(){
         System.out.println("run button clicked");
@@ -113,12 +107,17 @@ public class MainController {
         loading.setVisible(true);
         progress.setVisible(true);
         runButton.setDisable(true);
+        watchScraping.setDisable(true);
+        toggleGraph.setDisable(true);
+        toggleGraph.setSelected(false);
+        graph.setVisible(false);
         warning.setVisible(false);
         graph.getData().clear();
 
         boolean isUsed = condition.equals("Used");
         boolean showBrowser = watchScraping.isSelected();
 
+        // scrape in the background so the interface remains responsive
         Task<ArrayList<Card>> task = new Task<>() {
             @Override
             protected ArrayList<Card> call() {
@@ -129,18 +128,41 @@ public class MainController {
 
         task.setOnSucceeded(event -> {
             ArrayList<Card> cards = task.getValue();
-            System.out.println("Cleaned card count: " + cards.size());
+            System.out.println("Listings after IQR: " + Card.removeOutliers(cards).size());
 
             int recommendedPrice = Card.calculatePrice(cards);
-            dynamicLabel.setText("$" + recommendedPrice);
+            dynamicLabel.setText(recommendedPrice > 0 ?
+                    "$" + recommendedPrice : "No results");
+            graph.getData().clear();
 
-            for (Card c : cards) {
-                addPoint(c.getOriginalPrice(), c.getSoldPrice());
+            // remove outliers before plotting the prices
+            ArrayList<Integer> prices = new ArrayList<>();
+
+            for (Card c : Card.removeOutliers(cards)) {
+                prices.add(c.getSoldPrice());
+            }
+
+            prices = Card.mergeSort(prices);
+
+            // plot each possible price against its score
+            for(int i = 0; i < prices.size(); i++)
+            {
+                if(i > 0 && prices.get(i).equals(prices.get(i - 1)))
+                {
+                    continue;
+                }
+
+                int price = prices.get(i);
+                double score = price * ((double)(prices.size() - i) / prices.size());
+
+                addPoint(price, score);
             }
 
             loading.setVisible(false);
             progress.setVisible(false);
             runButton.setDisable(false);
+            watchScraping.setDisable(false);
+            toggleGraph.setDisable(prices.isEmpty());
             warning.setVisible(true);
             warning.setText("Done!");
         });
@@ -149,6 +171,7 @@ public class MainController {
             loading.setVisible(false);
             progress.setVisible(false);
             runButton.setDisable(false);
+            watchScraping.setDisable(false);
             warning.setVisible(true);
             warning.setText("Scraping failed.");
             task.getException().printStackTrace();
